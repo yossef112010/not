@@ -1,0 +1,1020 @@
+HTML
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
+<title>PDF Notes Pro</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #15171c;
+  color: white;
+}
+
+header {
+  background: #20232b;
+  padding: 15px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  border-bottom: 1px solid #393d48;
+}
+
+.logo {
+  font-size: 24px;
+  font-weight: bold;
+  color: #69b7ff;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+button, select, input {
+  font-family: inherit;
+}
+
+button, select {
+  border: none;
+  background: #343945;
+  color: white;
+  padding: 11px 15px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+button:hover {
+  background: #465062;
+}
+
+button.active {
+  background: #2377ed;
+}
+
+.upload {
+  background: #2377ed;
+}
+
+.download {
+  background: #15965b;
+}
+
+.tools {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+input[type="color"] {
+  width: 42px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"] {
+  width: 100px;
+}
+
+.navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+#viewer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 10px;
+  overflow: auto;
+}
+
+#pageContainer {
+  position: relative;
+  box-shadow: 0 5px 25px #0008;
+  background: white;
+  line-height: 0;
+  display: none;
+  flex-shrink: 0;
+}
+
+#pdfCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#annotationCanvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+#empty {
+  text-align: center;
+  padding: 70px 15px;
+  color: #aeb6c6;
+}
+
+#status {
+  text-align: center;
+  color: #aeb6c6;
+  font-size: 13px;
+  margin: 10px;
+}
+
+label {
+  font-size: 14px;
+}
+
+#fileInput {
+  display: none;
+}
+
+@media(max-width:600px) {
+  header {
+    padding: 8px;
+  }
+
+  button, select {
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+
+  .toolbar {
+    gap: 5px;
+  }
+
+  .logo {
+    font-size: 19px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+
+<div class="logo">PDF Notes Pro</div>
+
+<div class="toolbar">
+
+<button class="upload"
+onclick="document.getElementById('fileInput').click()">
+📂 رفع PDF
+</button>
+
+<input type="file" id="fileInput"
+accept=".pdf,application/pdf">
+
+<button data-tool="pen" class="active">
+✏️ قلم
+</button>
+
+<button data-tool="highlight">
+🖍️ هايلايتر
+</button>
+
+<button data-tool="text">
+🔤 كتابة
+</button>
+
+<button data-tool="eraser">
+🧽 ممحاة
+</button>
+
+<button data-tool="line">
+📏 خط
+</button>
+
+<button data-tool="rect">
+▭ مستطيل
+</button>
+
+<button id="undo">
+↩️ تراجع
+</button>
+
+<button id="redo">
+↪️ إعادة
+</button>
+
+<button class="download" id="download">
+⬇️ تحميل PDF
+</button>
+
+</div>
+
+<div class="tools">
+
+<label>اللون</label>
+<input type="color" id="color" value="#1565ff">
+
+<label>السُمك</label>
+<input type="range" id="size"
+min="1" max="40" value="3">
+
+<span id="sizeValue">3</span>
+
+<select id="font">
+<option value="Arial">Arial</option>
+<option value="Tahoma">Tahoma</option>
+<option value="Verdana">Verdana</option>
+<option value="Georgia">Georgia</option>
+<option value="Courier New">Courier</option>
+</select>
+
+<select id="fontSize">
+<option value="14">14</option>
+<option value="18" selected>18</option>
+<option value="24">24</option>
+<option value="32">32</option>
+<option value="48">48</option>
+</select>
+
+</div>
+
+<div class="navigation">
+
+<button id="prev">◀ السابق</button>
+
+<span id="pageNumber">0 / 0</span>
+
+<button id="next">التالي ▶</button>
+
+<button id="zoomIn">＋</button>
+<button id="zoomOut">－</button>
+
+</div>
+
+</header>
+
+<div id="status">ارفع ملف PDF للبدء</div>
+
+<main id="viewer">
+
+<div id="empty">
+<h2>📄 ابدأ تعديل ملفات PDF</h2>
+<p>ارفع الملف واكتب وارسم عليه مباشرة.</p>
+</div>
+
+<div id="pageContainer">
+<canvas id="pdfCanvas"></canvas>
+<canvas id="annotationCanvas"></canvas>
+</div>
+
+</main>
+
+<script type="module">
+
+import * as pdfjs from
+"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
+
+import { PDFDocument, degrees } from
+"https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm";
+
+pdfjs.GlobalWorkerOptions.workerSrc =
+"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+
+const $ = id => document.getElementById(id);
+
+const canvas = $("pdfCanvas");
+const overlay = $("annotationCanvas");
+
+const ctx = overlay.getContext("2d");
+
+let pdf = null;
+let originalBytes = null;
+
+let page = 1;
+let total = 0;
+
+let tool = "pen";
+let zoom = 1;
+
+let annotations = {};
+let redoStack = {};
+
+let drawing = false;
+let current = null;
+
+let viewWidth = 0;
+let viewHeight = 0;
+
+let fileKey = "";
+let rendering = false;
+
+let renderVersion = 0;
+
+const resolution = 2;
+
+function status(message) {
+  $("status").textContent = message;
+}
+
+function getItems() {
+  if (!annotations[page]) {
+    annotations[page] = [];
+  }
+
+  return annotations[page];
+}
+
+function saveLocal() {
+  if (!fileKey) return;
+
+  try {
+    localStorage.setItem(
+      fileKey,
+      JSON.stringify(annotations)
+    );
+  } catch (e) {
+    console.warn("Local save failed");
+  }
+}
+
+$("fileInput").addEventListener(
+  "change", async e => {
+
+  const file = e.target.files[0];
+  if (!file) return;
+
+  try {
+    status("جاري فتح الملف...");
+
+    originalBytes = new Uint8Array(
+      await file.arrayBuffer()
+    );
+
+    const hash = await crypto.subtle.digest(
+      "SHA-256", originalBytes
+    );
+
+    fileKey = "pdfnotes_" +
+      Array.from(new Uint8Array(hash))
+      .map(b => b.toString(16).padStart(2,"0"))
+      .join("");
+
+    annotations = {};
+
+    try {
+      annotations = JSON.parse(
+        localStorage.getItem(fileKey) || "{}"
+      );
+    } catch {
+      annotations = {};
+    }
+
+    redoStack = {};
+
+    pdf = await pdfjs.getDocument({
+      data: originalBytes.slice()
+    }).promise;
+
+    total = pdf.numPages;
+    page = 1;
+    zoom = 1;
+
+    $("empty").style.display = "none";
+    $("pageContainer").style.display = "block";
+
+    await renderPage();
+
+    status("الملف جاهز للتعديل");
+
+  } catch (error) {
+    status("تعذر فتح الملف: " + error.message);
+  }
+});
+
+async function renderPage() {
+
+  if (!pdf) return;
+
+  const version = ++renderVersion;
+
+  rendering = true;
+
+  try {
+    const p = await pdf.getPage(page);
+
+    if (version !== renderVersion) return;
+
+    const base = p.getViewport({scale: 1});
+
+    const availableWidth =
+      $("viewer").clientWidth - 20;
+
+    const scale =
+      availableWidth / base.width * zoom;
+
+    const viewport = p.getViewport({scale});
+
+    viewWidth = viewport.width;
+    viewHeight = viewport.height;
+
+    const buffer = document.createElement("canvas");
+
+    buffer.width = Math.ceil(viewWidth * resolution);
+    buffer.height = Math.ceil(viewHeight * resolution);
+
+    await p.render({
+      canvasContext: buffer.getContext("2d"),
+      viewport,
+      transform: [
+        resolution, 0, 0, resolution, 0, 0
+      ]
+    }).promise;
+
+    if (version !== renderVersion) return;
+
+    canvas.width = buffer.width;
+    canvas.height = buffer.height;
+
+    canvas.getContext("2d").drawImage(buffer, 0, 0);
+
+    overlay.width = buffer.width;
+    overlay.height = buffer.height;
+
+    $("pageContainer").style.width =
+      viewWidth + "px";
+
+    $("pageContainer").style.height =
+      viewHeight + "px";
+
+    $("pageNumber").textContent =
+      page + " / " + total;
+
+    redraw();
+
+  } finally {
+    if (version === renderVersion) {
+      rendering = false;
+    }
+  }
+}
+
+function position(e) {
+
+  const r = overlay.getBoundingClientRect();
+
+  return {
+    x: (e.clientX - r.left) / r.width,
+    y: (e.clientY - r.top) / r.height
+  };
+}
+
+function drawItem(context, item, w, h) {
+
+  context.save();
+
+  const points = item.points || [];
+
+  context.strokeStyle = item.color;
+  context.fillStyle = item.color;
+
+  context.lineCap = "round";
+  context.lineJoin = "round";
+
+  context.lineWidth = item.size * w;
+
+  if (item.type === "highlight") {
+    context.globalAlpha = 0.3;
+  }
+
+  if (item.type === "text") {
+
+    context.font =
+      `${item.fontSize * w}px "${item.font}"`;
+
+    context.direction = "rtl";
+    context.textAlign = "right";
+    context.textBaseline = "top";
+
+    const lines = item.text.split("\n");
+
+    lines.forEach((line, i) => {
+      context.fillText(
+        line,
+        item.x * w,
+        item.y * h + i * item.fontSize * w * 1.3
+      );
+    });
+
+  } else if (
+    item.type === "pen" ||
+    item.type === "highlight"
+  ) {
+
+    if (points.length) {
+
+      context.beginPath();
+
+      context.moveTo(
+        points[0].x * w,
+        points[0].y * h
+      );
+
+      if (points.length === 1) {
+        context.lineTo(
+          points[0].x * w + 0.01,
+          points[0].y * h
+        );
+      }
+
+      for (let i = 1; i < points.length; i++) {
+        context.lineTo(
+          points[i].x * w,
+          points[i].y * h
+        );
+      }
+
+      context.stroke();
+    }
+
+  } else if (
+    item.type === "line" ||
+    item.type === "rect"
+  ) {
+
+    if (points.length >= 2) {
+
+      const a = points[0];
+      const b = points[points.length - 1];
+
+      context.beginPath();
+
+      if (item.type === "line") {
+
+        context.moveTo(a.x * w, a.y * h);
+        context.lineTo(b.x * w, b.y * h);
+
+      } else {
+
+        context.rect(
+          a.x * w,
+          a.y * h,
+          (b.x - a.x) * w,
+          (b.y - a.y) * h
+        );
+      }
+
+      context.stroke();
+    }
+  }
+
+  context.restore();
+}
+
+function redraw() {
+
+  ctx.clearRect(
+    0, 0, overlay.width, overlay.height
+  );
+
+  for (const item of getItems()) {
+    drawItem(
+      ctx, item,
+      overlay.width,
+      overlay.height
+    );
+  }
+
+  if (current) {
+    drawItem(
+      ctx, current,
+      overlay.width,
+      overlay.height
+    );
+  }
+}
+
+function commit(item) {
+
+  getItems().push(item);
+
+  redoStack[page] = [];
+
+  saveLocal();
+  redraw();
+}
+
+document.querySelectorAll("[data-tool]")
+.forEach(btn => {
+
+  btn.addEventListener("click", () => {
+
+    document.querySelectorAll("[data-tool]")
+    .forEach(b => b.classList.remove("active"));
+
+    btn.classList.add("active");
+
+    tool = btn.dataset.tool;
+
+    if (tool === "highlight") {
+      $("color").value = "#ffff00";
+      $("size").value = 18;
+    }
+
+    if (tool === "pen") {
+      $("color").value = "#1565ff";
+      $("size").value = 3;
+    }
+
+    $("sizeValue").textContent = $("size").value;
+  });
+});
+
+$("size").oninput = () => {
+  $("sizeValue").textContent = $("size").value;
+};
+
+overlay.addEventListener("pointerdown", e => {
+
+  if (!pdf || rendering) return;
+
+  e.preventDefault();
+
+  const p = position(e);
+
+  if (tool === "text") {
+
+    const value = prompt("اكتب النص هنا:");
+
+    if (!value) return;
+
+    commit({
+      type: "text",
+      text: value,
+      x: p.x,
+      y: p.y,
+      color: $("color").value,
+      font: $("font").value,
+      fontSize:
+        Number($("fontSize").value) / viewWidth
+    });
+
+    return;
+  }
+
+  if (tool === "eraser") {
+    eraseAt(p);
+    return;
+  }
+
+  drawing = true;
+
+  overlay.setPointerCapture(e.pointerId);
+
+  current = {
+    type: tool,
+    color: $("color").value,
+    size: Number($("size").value) / viewWidth,
+    points: [p]
+  };
+
+  redraw();
+});
+
+overlay.addEventListener("pointermove", e => {
+
+  if (!drawing || !current) return;
+
+  e.preventDefault();
+
+  const p = position(e);
+
+  if (
+    tool === "line" ||
+    tool === "rect"
+  ) {
+    current.points = [current.points[0], p];
+  } else {
+    current.points.push(p);
+  }
+
+  redraw();
+});
+
+function finishDrawing() {
+
+  if (!drawing || !current) return;
+
+  drawing = false;
+
+  const item = current;
+  current = null;
+
+  commit(item);
+}
+
+overlay.addEventListener("pointerup", finishDrawing);
+overlay.addEventListener("pointercancel", finishDrawing);
+
+function distanceToSegment(p, a, b) {
+
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+
+  const length = dx * dx + dy * dy;
+
+  let t = length ?
+    ((p.x-a.x)*dx + (p.y-a.y)*dy)/length : 0;
+
+  t = Math.max(0, Math.min(1, t));
+
+  return Math.hypot(
+    p.x - (a.x + t*dx),
+    p.y - (a.y + t*dy)
+  );
+}
+
+function eraseAt(p) {
+
+  const items = getItems();
+
+  const radius = Number($("size").value) / viewWidth;
+
+  for (let i = items.length - 1; i >= 0; i--) {
+
+    const item = items[i];
+
+    let hit = false;
+
+    if (item.type === "text") {
+
+      hit =
+        p.x <= item.x &&
+        p.x >= item.x -
+          item.text.length * item.fontSize * 0.7 &&
+        p.y >= item.y &&
+        p.y <= item.y + item.fontSize * 1.5;
+
+    } else {
+
+      const pts = item.points || [];
+
+      for (let j = 0; j < pts.length; j++) {
+
+        const a = pts[j];
+        const b = pts[j+1] || a;
+
+        if (
+          distanceToSegment(p,a,b) <
+          radius + item.size / 2
+        ) {
+          hit = true;
+          break;
+        }
+      }
+    }
+
+    if (hit) {
+
+      items.splice(i,1);
+
+      redoStack[page] = [];
+      saveLocal();
+      redraw();
+
+      break;
+    }
+  }
+}
+
+$("undo").onclick = () => {
+
+  if (!pdf) return;
+
+  const items = getItems();
+
+  if (!items.length) return;
+
+  if (!redoStack[page]) redoStack[page] = [];
+
+  redoStack[page].push(items.pop());
+
+  saveLocal();
+  redraw();
+};
+
+$("redo").onclick = () => {
+
+  if (!pdf || !redoStack[page]?.length) return;
+
+  getItems().push(redoStack[page].pop());
+
+  saveLocal();
+  redraw();
+};
+
+$("prev").onclick = async () => {
+
+  if (pdf && page > 1 && !rendering) {
+    page--;
+    await renderPage();
+  }
+};
+
+$("next").onclick = async () => {
+
+  if (pdf && page < total && !rendering) {
+    page++;
+    await renderPage();
+  }
+};
+
+$("zoomIn").onclick = async () => {
+
+  if (!pdf || rendering) return;
+
+  zoom = Math.min(3, zoom + 0.25);
+
+  await renderPage();
+};
+
+$("zoomOut").onclick = async () => {
+
+  if (!pdf || rendering) return;
+
+  zoom = Math.max(0.5, zoom - 0.25);
+
+  await renderPage();
+};
+
+$("download").onclick = async () => {
+
+  if (!pdf || !originalBytes) return;
+
+  $("download").disabled = true;
+
+  try {
+
+    status("جاري تجهيز ملف PDF...");
+
+    const out = await PDFDocument.load(originalBytes);
+
+    const pages = out.getPages();
+
+    for (let i = 0; i < pages.length; i++) {
+
+      const items = annotations[i+1] || [];
+
+      if (!items.length) continue;
+
+      const sourcePage = await pdf.getPage(i+1);
+
+      const vp = sourcePage.getViewport({scale:1});
+
+      const layer = document.createElement("canvas");
+
+      const quality = 3;
+
+      layer.width = Math.ceil(vp.width * quality);
+      layer.height = Math.ceil(vp.height * quality);
+
+      const c = layer.getContext("2d");
+
+      for (const item of items) {
+        drawItem(
+          c, item, layer.width, layer.height
+        );
+      }
+
+      const image = await out.embedPng(
+        layer.toDataURL("image/png")
+      );
+
+      const origin = vp.convertToPdfPoint(
+        0, vp.height
+      );
+
+      const right = vp.convertToPdfPoint(
+        vp.width, vp.height
+      );
+
+      const top = vp.convertToPdfPoint(0,0);
+
+      const angle = Math.atan2(
+        right[1] - origin[1],
+        right[0] - origin[0]
+      ) * 180 / Math.PI;
+
+      const width = Math.hypot(
+        right[0] - origin[0],
+        right[1] - origin[1]
+      );
+
+      const height = Math.hypot(
+        top[0] - origin[0],
+        top[1] - origin[1]
+      );
+
+      pages[i].drawImage(image, {
+        x: origin[0],
+        y: origin[1],
+        width,
+        height,
+        rotate: degrees(angle)
+      });
+
+      status(
+        "تجهيز الصفحة " + (i+1) + " من " + total
+      );
+    }
+
+    const bytes = await out.save();
+
+    const blob = new Blob(
+      [bytes],
+      {type:"application/pdf"}
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+
+    a.href = url;
+    a.download = "Edited_Notes.pdf";
+
+    document.body.appendChild(a);
+
+    a.click();
+    a.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url),60000);
+
+    status("تم تجهيز الملف للتحميل");
+
+  } catch (e) {
+
+    status("حدث خطأ: " + e.message);
+
+  } finally {
+
+    $("download").disabled = false;
+  }
+};
+
+document.addEventListener("keydown", e => {
+
+  if (
+    (e.ctrlKey || e.metaKey) &&
+    e.key.toLowerCase() === "z"
+  ) {
+    e.preventDefault();
+    $("undo").click();
+  }
+
+  if (
+    (e.ctrlKey || e.metaKey) &&
+    e.key.toLowerCase() === "y"
+  ) {
+    e.preventDefault();
+    $("redo").click();
+  }
+});
+
+let resizeTimer;
+
+window.addEventListener("resize", () => {
+
+  clearTimeout(resizeTimer);
+
+  resizeTimer = setTimeout(() => {
+    if (pdf) renderPage();
+  }, 300);
+});
+
+</script>
+
+</body>
+</html>
